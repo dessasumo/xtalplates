@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14233b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="XtalPlates">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>XtalPlates – crystallization plate setup &amp; scoring</title>
+<style>
+:root{
+  --bg:#f5f6f8; --panel:#fff; --ink:#1d2330; --muted:#6b7280; --line:#d9dde3;
+  --accent:#1f5fa8; --accent2:#e8f0fb; --bad:#c0392b; --ok:#1e8449;
+}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#14233b;color:#fff;padding:10px 18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:600;letter-spacing:.3px}
+header h1 span{opacity:.6;font-weight:400}
+header select{font-size:14px;padding:4px 6px;border-radius:6px;border:0;max-width:340px}
+nav{display:flex;gap:2px;background:#1c3150;padding:0 12px;flex-wrap:wrap}
+nav button{background:none;border:0;color:#c9d6ea;padding:10px 14px;font-size:14px;cursor:pointer;border-bottom:3px solid transparent}
+nav button.on{color:#fff;border-bottom-color:#6fb1ff}
+nav button:disabled{opacity:.35;cursor:default}
+main{padding:18px;max-width:1500px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+.card h2{font-size:16px;margin:0 0 10px}
+.card h3{font-size:14px;margin:14px 0 8px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+label.f{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px}
+label.f.inline{flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:13px}
+input,select,textarea{font:inherit;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+input[type=number]{width:86px}
+input.w-s{width:64px} input.w-m{width:140px} input.w-l{width:240px} input.w-xl{width:360px}
+textarea{width:100%;min-height:54px}
+button.b{font:inherit;padding:6px 12px;border-radius:7px;border:1px solid var(--line);background:#fff;cursor:pointer}
+button.b:hover{background:#f0f3f7}
+button.p{background:var(--accent);color:#fff;border-color:var(--accent)}
+button.p:hover{background:#174b86}
+button.d{color:var(--bad)}
+button.sm{padding:3px 8px;font-size:12px}
+.muted{color:var(--muted)} .bad{color:var(--bad);font-weight:600} .ok{color:var(--ok)}
+table.t{border-collapse:collapse;width:100%}
+table.t th,table.t td{border:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
+table.t th{background:#f0f2f5;font-weight:600;font-size:12px}
+table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
+.comp{border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px;background:#fbfcfd}
+.comp.off{opacity:.55}
+.comp .hd{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.spec{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;padding:6px 8px;background:#f2f5f9;border-radius:6px}
+.spec b{font-size:12px;align-self:center;min-width:70px}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;background:var(--accent2);color:var(--accent);font-size:12px}
+/* plate grid */
+.plate{display:grid;gap:6px;align-items:center;justify-content:start}
+.plate .hdr{font-weight:700;text-align:center;color:var(--muted);font-size:12px}
+.well{border:1.5px solid #9aa4b2;border-radius:8px;background:#fff;padding:4px;font-size:11px;line-height:1.2;min-height:54px;cursor:pointer;position:relative;overflow:hidden}
+.well .id{font-weight:700;font-size:11px}
+.well .sc{position:absolute;right:4px;top:3px;font-weight:700;font-size:13px}
+.well.sel{outline:3px solid #ff9f1c;outline-offset:1px}
+.well.neg{border-color:var(--bad);border-width:2px}
+.vwell{width:var(--ws,66px);height:var(--ws,66px);border-radius:50%;border:2px solid #8b95a5;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;background:#fff;font-size:11px;position:relative;user-select:none}
+.vwell .id{font-weight:700;font-size:12px}
+.vwell .c{font-size:15px;font-weight:800}
+.vwell.sel{outline:4px solid #ff9f1c;outline-offset:2px}
+.vwell .nt{position:absolute;top:2px;right:6px;font-size:11px}
+.vwell.uns{border-style:dashed;background:#fafafa}
+.legend{display:flex;flex-wrap:wrap;gap:6px}
+.sbtn{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:#fff;cursor:pointer;font-size:13px}
+.sbtn .sw{width:18px;height:18px;border-radius:50%;border:1px solid #888;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700}
+.sbtn.on{outline:3px solid var(--accent)}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:16px}
+#prev .plate{grid-template-columns:18px repeat(var(--nc),minmax(0,1fr))!important;gap:3px}
+#prev .well{font-size:9.5px;padding:2px;border-radius:5px}
+@media (max-width:1100px){.split{grid-template-columns:1fr}}
+.kbd{font-family:ui-monospace,Menlo,monospace;background:#eef;border:1px solid #ccd;border-radius:4px;padding:0 4px;font-size:11px}
+.plist td{vertical-align:middle}
+/* quick score bar (tablet / phone) */
+.qbar{display:none}
+@media (max-width:1100px),(pointer:coarse){
+  .qbar{display:flex;flex-wrap:wrap;position:fixed;left:0;right:0;bottom:0;z-index:40;background:#14233b;color:#fff;padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:6px;align-items:center;overflow-x:auto;box-shadow:0 -2px 10px rgba(0,0,0,.25)}
+  .qbar .wid{font-weight:800;font-size:18px;min-width:44px;text-align:center}
+  .qbar button{flex:0 0 auto;min-width:48px;height:48px;border-radius:10px;border:2px solid rgba(255,255,255,.35);font-size:18px;font-weight:800;cursor:pointer}
+  .qbar button.on{border-color:#ffb347;box-shadow:0 0 0 3px #ffb347}
+  .qbar .nav{background:#2b4468;color:#fff;font-size:20px}
+  .qbar .wc{flex:1 0 100%;font-size:12px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.viewer main{padding-bottom:140px}
+}
+@media (max-width:600px){
+  header h1 span{display:none}
+  .qbar button{min-width:38px;height:42px;font-size:16px}
+  .vwell .id{font-size:9px}.vwell .c{font-size:13px}
+  main{padding:10px}
+}
+@media (pointer:coarse){
+  input,select,textarea{font-size:16px}           /* stops iOS zoom-on-focus */
+  button.b{padding:9px 14px} button.b.sm{padding:7px 11px;font-size:13px}
+  nav button{padding:13px 14px}
+  .sbtn{padding:9px 10px;font-size:14px}
+  .vwell .c{font-size:18px}
+}
+header{padding-top:calc(10px + env(safe-area-inset-top))}
+.bk{font-size:12px;opacity:.8}
+.bk.old{color:#ffb347;opacity:1;font-weight:600}
+#installBtn{display:none}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#14233b;color:#fff;padding:8px 16px;border-radius:8px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:50}
+.toast.on{opacity:.95}
+.labelprev{border:1px dashed #999;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.15);overflow:hidden}
+/* label & print content (shared screen+print) */
+.lbl{width:100%;height:100%;padding:1.6mm 2mm;font-family:Arial,Helvetica,sans-serif;color:#000;display:flex;flex-direction:column;overflow:hidden}
+.lbl .l1{font-weight:700;display:flex;justify-content:space-between;gap:4px;white-space:nowrap}
+.lbl .l1 span:first-child{overflow:hidden;text-overflow:ellipsis}
+.lbl .ln{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lbl .mini{border-collapse:collapse;margin-top:auto;width:100%;table-layout:fixed}
+.lbl .mini td{border:.2mm solid #000;text-align:center;padding:0;overflow:hidden;white-space:nowrap}
+.ss{font-family:Arial,Helvetica,sans-serif;color:#000}
+.ss h1{font-size:15pt;margin:0}
+.ss .meta{font-size:9pt;margin:2mm 0;display:flex;flex-wrap:wrap;gap:2mm 8mm}
+.ss table.g{border-collapse:collapse;width:100%;table-layout:fixed}
+.ss table.g td,.ss table.g th{border:.3mm solid #000;vertical-align:top;padding:1mm;font-size:7.5pt}
+.ss table.g th{background:#eee}
+.ss .cond{min-height:9mm}
+.ss .boxes{display:flex;gap:1mm;margin-top:1mm}
+.ss .boxes span{flex:1;border:.25mm solid #555;height:7mm;font-size:9pt;font-weight:700;text-align:center;line-height:7mm}
+.ss .leg{font-size:8pt;margin-top:2mm;display:flex;flex-wrap:wrap;gap:1mm 5mm}
+.ss table.r{border-collapse:collapse;width:100%;font-size:8.5pt}
+.ss table.r td,.ss table.r th{border:.25mm solid #000;padding:.6mm 1.2mm}
+.ss table.r td.n{text-align:right}
+.ss .blk{break-inside:avoid;margin-bottom:3mm}
+#print{display:none}
+@media print{
+  body{background:#fff}
+  header,nav,main,.toast{display:none!important}
+  #print{display:block}
+  .pb{break-after:page}
+}
+</style>
+<style id="pagestyle"></style>
+</head>
+<body>
+<header>
+  <h1>XtalPlates <span>· crystallization setup &amp; scoring</span></h1>
+  <select id="plateSel" title="Current plate"></select>
+  <span style="flex:1"></span>
+  <span class="bk" id="bkInfo"></span>
+  <button class="b sm" id="installBtn">Install app</button>
+  <button class="b sm" id="hdrImport">Import</button>
+  <button class="b sm" id="hdrExport">Backup (JSON)</button>
+</header>
+<nav id="tabs"></nav>
+<main id="view"></main>
+<div id="print"></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="importFile" accept=".json,application/json" style="display:none">
+
+<script>
+"use strict";
+/* ============================================================
+   XtalPlates – single-file app.  Data lives in localStorage
+   (key xtalplates.v1); use Backup/Import JSON to move or archive.
+   Logic follows the Excel "Xtal_setup_scoresheet" workbook:
+   concentration(well) = start + incX*(col-1) + incY*(row-1)
+   stock volume       = final / stock * volume
+   water              = volume - sum(stock volumes)
+   ============================================================ */
+const KEY='xtalplates.v1';
+const SCORES=[
+  {k:'0',label:'Clear',color:'#ffffff',fg:'#333'},
+  {k:'1',label:'Light precipitate',color:'#efe3cc',fg:'#333'},
+  {k:'2',label:'Heavy precipitate',color:'#a07c52',fg:'#fff'},
+  {k:'3',label:'Phase separation / oil',color:'#bcd6f3',fg:'#333'},
+  {k:'4',label:'Skin / gel',color:'#dacdf0',fg:'#333'},
+  {k:'5',label:'Spherulites / microcrystals',color:'#fde68a',fg:'#333',xtal:true},
+  {k:'6',label:'Needles',color:'#d4f27a',fg:'#333',xtal:true},
+  {k:'7',label:'Plates',color:'#8fe3a8',fg:'#333',xtal:true},
+  {k:'8',label:'3D crystals',color:'#2fb35a',fg:'#fff',xtal:true},
+  {k:'9',label:'Large single crystals',color:'#13612f',fg:'#fff',xtal:true},
+  {k:'X',label:'Dried / contaminated',color:'#8f96a0',fg:'#fff'},
+];
+const SC=Object.fromEntries(SCORES.map(s=>[s.k,s]));
+const ROLES=['Precipitant','Buffer','Salt','Additive','Detergent','Other'];
+const UNITS=['%','M','mM','X','mg/mL'];
+const FORMATS=[
+  {n:'24-well (4 × 6)',r:4,c:6},{n:'48-well (6 × 8)',r:6,c:8},{n:'96-well (8 × 12)',r:8,c:12},
+  {n:'15-well (3 × 5)',r:3,c:5},{n:'Custom',r:0,c:0}];
+const LABEL_SIZES=[
+  {n:'Dymo 99012 – 89 × 36 mm',w:89,h:36},{n:'Dymo 11352 – 54 × 25 mm',w:54,h:25},
+  {n:'Brother DK-11209 – 62 × 29 mm',w:62,h:29},{n:'Plate side strip – 100 × 15 mm',w:100,h:15},
+  {n:'A4 24-up – 70 × 37 mm',w:70,h:37},{n:'Custom',w:0,h:0}];
+
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+function fmt(v,d=3){if(v===''||v==null||isNaN(v))return '?';return String(Number((+v).toFixed(d)))}
+function fmtV(v){if(isNaN(v))return '?';return (Math.round(v*10)/10).toFixed(1)}
+function parseList(s){return String(s||'').split(/[,;\t\n]+/).map(x=>x.trim()).filter(x=>x!=='')}
+function dayDiff(a,b){const t=(new Date(b)-new Date(a))/864e5;return isNaN(t)?'':Math.round(t)}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),1800)}
+function spec(start=0,incX=0,incY=0){return {mode:'grad',start,incX,incY,list:''}}
+function rowLetter(p,r){return String.fromCharCode((p.startRow||'A').toUpperCase().charCodeAt(0)+r)}
+function wellId(p,r,c){return rowLetter(p,r)+((+p.startCol||1)+c)}
+
+/* ---------- model ---------- */
+function examplePlate(){ // reproduces the Excel example sheet
+  return {id:uid(),name:'ICCG-H218Y PEG 8K vs pH',plateNo:'001',date:'2023-06-14',owner:'',
+    rows:6,cols:8,startRow:'A',startCol:1,plateType:'24/48-well hanging drop',method:'Hanging drop',temp:'20 °C',
+    volume:1000,reservoirVol:500,dropProt:1,dropRes:1,
+    protein:{name:'ICCG-H218Y',unit:'mg/mL',conc:spec(10),buffer:''},
+    customTitle:'',extraTitle:'',notes:'Converted from Xtal_setup_scoresheet6x4_Sep2020.xlsx',
+    components:[
+      {id:uid(),use:true,role:'Precipitant',name:'PEG 8K',nameList:'',nameAxis:'rows',stock:50,unit:'%',conc:spec(14,2,0),hasPH:false,pH:spec(7)},
+      {id:uid(),use:true,role:'Buffer',name:'Na-Cacodylate',nameList:'',nameAxis:'rows',stock:1,unit:'M',conc:spec(0.1),hasPH:true,pH:spec(5.1,0,0.7)},
+      {id:uid(),use:true,role:'Salt',name:'CaCl2',nameList:'',nameAxis:'rows',stock:1,unit:'M',conc:spec(0.2),hasPH:false,pH:spec(7)},
+    ],observations:[]};
+}
+function blankPlate(r=4,c=6){
+  return {id:uid(),name:'New plate',plateNo:'',date:today(),owner:'',rows:r,cols:c,startRow:'A',startCol:1,
+    plateType:'',method:'Hanging drop',temp:'20 °C',volume:1000,reservoirVol:500,dropProt:1,dropRes:1,
+    protein:{name:'',unit:'mg/mL',conc:spec(10),buffer:''},customTitle:'',extraTitle:'',notes:'',
+    components:[
+      {id:uid(),use:true,role:'Precipitant',name:'PEG 3350',nameList:'',nameAxis:'rows',stock:50,unit:'%',conc:spec(10,2,0),hasPH:false,pH:spec(7)},
+      {id:uid(),use:true,role:'Buffer',name:'HEPES',nameList:'',nameAxis:'rows',stock:1,unit:'M',conc:spec(0.1),hasPH:true,pH:spec(6.5,0,0.5)},
+    ],observations:[]};
+}
+let db=load();
+function load(){
+  try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.plates))return fix(d)}catch(e){}
+  const p=examplePlate();return {version:1,plates:[p],currentId:p.id,settings:{labelW:89,labelH:36,labelFont:8,labelCopies:1,labelMini:false,ssBoxes:5,ssScores:false}};
+}
+function fix(d){d.settings=Object.assign({labelW:89,labelH:36,labelFont:8,labelCopies:1,labelMini:false,ssBoxes:5,ssScores:false},d.settings||{});
+  d.plates.forEach(p=>{p.observations=p.observations||[];p.components=p.components||[];p.protein=p.protein||{name:'',unit:'mg/mL',conc:spec(10)};});return d}
+let saveT;
+function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Could not save: '+e.message)}},150)}
+const cur=()=>db.plates.find(p=>p.id===db.currentId)||null;
+
+/* ---------- chemistry ---------- */
+function ev(s,r,c){
+  if(!s)return NaN;
+  if(s.mode==='cols'||s.mode==='rows'){const a=parseList(s.list);const v=a[s.mode==='cols'?c:r];return v===undefined?NaN:+v}
+  return (+s.start||0)+(+s.incX||0)*c+(+s.incY||0)*r;
+}
+function axesOf(s){if(!s)return [];if(s.mode==='cols')return['x'];if(s.mode==='rows')return['y'];
+  const a=[];if(+s.incX)a.push('x');if(+s.incY)a.push('y');return a}
+function compName(cm,r,c){const l=parseList(cm.nameList);if(l.length){const v=l[cm.nameAxis==='cols'?c:r];return v??'?'}return cm.name||'?'}
+function nameVaries(cm){return parseList(cm.nameList).length>0}
+function concTxt(v,u){if(u==='%')return fmt(v)+'%';if(u==='X')return fmt(v)+'X';return fmt(v)+' '+u}
+function used(p){return p.components.filter(c=>c.use)}
+function wellData(p,r,c){
+  const comps=used(p).map(cm=>{
+    const conc=ev(cm.conc,r,c), pH=cm.hasPH?ev(cm.pH,r,c):null, name=compName(cm,r,c);
+    const vol=conc/(+cm.stock)*(+p.volume);
+    return {cm,name,conc,pH,vol};
+  });
+  const sum=comps.reduce((a,x)=>a+(isNaN(x.vol)?0:x.vol),0);
+  const water=(+p.volume)-sum;
+  const prot=ev(p.protein.conc,r,c);
+  return {id:wellId(p,r,c),r,c,comps,water,prot};
+}
+function condFull(w){return w.comps.map(x=>{let s=(x.conc?concTxt(x.conc,x.cm.unit)+' ':'')+x.name;if(x.pH!=null)s+=' pH '+fmt(x.pH,2);return s}).join(', ')}
+function condShort(p,w){ // only what varies across the plate
+  const parts=[];
+  w.comps.forEach(x=>{const ax=axesOf(x.cm.conc),ph=x.cm.hasPH?axesOf(x.cm.pH):[],nv=nameVaries(x.cm);
+    if(nv)parts.push(x.name);
+    if(ax.length)parts.push(concTxt(x.conc,x.cm.unit)+(nv?'':' '+shortName(x.name)));
+    if(ph.length)parts.push('pH '+fmt(x.pH,2));});
+  if(axesOf(p.protein.conc).length)parts.push(fmt(w.prot)+' '+p.protein.unit);
+  return parts.join(' · ')||condFull(w);
+}
+function shortName(n){return n.length>12?n.slice(0,11)+'…':n}
+function allWells(p){const a=[];for(let r=0;r<p.rows;r++)for(let c=0;c<p.cols;c++)a.push(wellData(p,r,c));return a}
+function rangeTxt(p,getter,axis){ // describe values along an axis
+  const n=axis==='x'?p.cols:p.rows;const vals=[];for(let i=0;i<n;i++)vals.push(axis==='x'?getter(0,i):getter(i,0));
+  return vals;
+}
+function axisDescr(p,axis){ // e.g. "PEG 8K 14→28%"
+  const out=[];
+  used(p).forEach(cm=>{
+    if(nameVaries(cm)&&(cm.nameAxis==='cols'?'x':'y')===axis){out.push(rangeTxt(p,(r,c)=>compName(cm,r,c),axis).join(', '))}
+    if(axesOf(cm.conc).includes(axis)){const v=rangeTxt(p,(r,c)=>ev(cm.conc,r,c),axis);out.push((nameVaries(cm)?cm.role:cm.name)+' '+lohi(v,cm.unit))}
+    if(cm.hasPH&&axesOf(cm.pH).includes(axis)){const v=rangeTxt(p,(r,c)=>ev(cm.pH,r,c),axis);out.push('pH '+lohi(v,''))}
+  });
+  if(axesOf(p.protein.conc).includes(axis)){const v=rangeTxt(p,(r,c)=>ev(p.protein.conc,r,c),axis);out.push('protein '+lohi(v,p.protein.unit))}
+  return out.join('; ');
+}
+function lohi(v,u){const f=x=>fmt(x,2);const lin=v.length>2&&v.every((x,i)=>i<2||Math.abs((x-v[i-1])-(v[1]-v[0]))<1e-9);
+  const uu=u==='%'?'%':u?' '+u:'';
+  return lin||v.length<=2?f(v[0])+'→'+f(v[v.length-1])+uu:v.map(f).join('/')+uu}
+function constDescr(p){
+  return used(p).filter(cm=>!axesOf(cm.conc).length&&!nameVaries(cm)).map(cm=>{
+    let s=concTxt(ev(cm.conc,0,0),cm.unit)+' '+cm.name;
+    if(cm.hasPH&&!axesOf(cm.pH).length)s+=' pH '+fmt(ev(cm.pH,0,0),2);return s}).join(', ');
+}
+function autoTitle(p){
+  if(p.customTitle)return p.customTitle;
+  const lab=axis=>{const t=[];used(p).forEach(cm=>{
+      if(nameVaries(cm)&&(cm.nameAxis==='cols'?'x':'y')===axis)t.push(cm.role.toLowerCase());
+      if(axesOf(cm.conc).includes(axis))t.push('['+cm.name+']');
+      if(cm.hasPH&&axesOf(cm.pH).includes(axis))t.push('pH');});
+    if(axesOf(p.protein.conc).includes(axis))t.push('[protein]');return t.join(' ')};
+  const x=lab('x'),y=lab('y');
+  return ([x,y].filter(Boolean).join(' vs. ')||'Condition screen')+(p.extraTitle?' '+p.extraTitle:'');
+}
+function proteinTxt(p){const s=p.protein.conc;const ax=axesOf(s);
+  if(!ax.length)return (p.protein.name||'protein')+' '+fmt(ev(s,0,0))+' '+p.protein.unit;
+  const all=allWells(p).map(w=>w.prot);return (p.protein.name||'protein')+' '+fmt(Math.min(...all))+'–'+fmt(Math.max(...all))+' '+p.protein.unit}
+
+/* ---------- observations ---------- */
+function latestObs(p){return p.observations.length?p.observations[p.observations.length-1]:null}
+function sortObs(p){p.observations.sort((a,b)=>(a.date||'').localeCompare(b.date||''))}
+function bestScore(p,id){let best=null;p.observations.forEach(o=>{const s=o.scores[id];if(s&&s.s&&s.s!=='X'&&(best==null||+s.s>+best.s))best={s:s.s,date:o.date}});return best}
+function hits(p){const h=[];allWells(p).forEach(w=>{const b=bestScore(p,w.id);if(b&&SC[b.s]&&SC[b.s].xtal)h.push({w,b})});return h.sort((a,b)=>b.b.s-a.b.s)}
+
+/* ---------- navigation ---------- */
+const TABS=[['plates','Plates'],['setup','Setup'],['recipe','Recipe'],['summary','Summary'],['label','Label'],['sheet','Score sheet'],['viewer','Viewer / scoring']];
+let tab=(TABS.find(t=>t[0]===location.hash.slice(1))||['plates'])[0];
+function renderTabs(){
+  const has=!!cur();
+  $('#tabs').innerHTML=TABS.map(([k,n])=>`<button data-t="${k}" class="${k===tab?'on':''}" ${!has&&k!=='plates'?'disabled':''}>${n}</button>`).join('');
+  $('#plateSel').innerHTML=db.plates.length?db.plates.map(p=>`<option value="${p.id}" ${p.id===db.currentId?'selected':''}>${esc(p.name)}${p.plateNo?' #'+esc(p.plateNo):''}</option>`).join(''):'<option>(no plates)</option>';
+}
+$('#tabs').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){tab=b.dataset.t;render()}};
+$('#plateSel').onchange=e=>{db.currentId=e.target.value;save();render()};
+$('#hdrExport').onclick=()=>{exportJSON(db.plates,'xtalplates-backup-'+today()+'.json');db.settings.lastBackup=today();save();bkInfo()};
+$('#hdrImport').onclick=()=>$('#importFile').click();
+function bkInfo(){const lb=db.settings.lastBackup;const d=lb?dayDiff(lb,today()):null;const el=$('#bkInfo');
+  el.textContent=lb?('Last backup: '+(d===0?'today':d+' d ago')):'No backup yet';el.className='bk'+((!lb||d>7)&&db.plates.some(p=>p.observations.length)?' old':'')}
+function render(){if(!cur()&&tab!=='plates')tab='plates';document.body.classList.toggle('viewer',tab==='viewer');bkInfo();renderTabs();({plates:vPlates,setup:vSetup,recipe:vRecipe,summary:vSummary,label:vLabel,sheet:vSheet,viewer:vViewer})[tab]();}
+
+/* ---------- import / export ---------- */
+function download(name,text,type='application/json'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+function exportJSON(plates,name){download(name,JSON.stringify({app:'XtalPlates',version:1,exported:new Date().toISOString(),plates},null,1));toast('Exported '+plates.length+' plate(s)')}
+$('#importFile').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;e.target.value='';
+  try{const d=JSON.parse(await f.text());const ps=Array.isArray(d)?d:(d.plates||(d.id?[d]:[]));
+    let n=0,u=0;ps.forEach(p=>{if(!p||!p.components)return;fix({plates:[p]});
+      const i=db.plates.findIndex(x=>x.id===p.id);
+      if(i>=0){if(confirm('Plate "'+p.name+'" already exists. Replace it with the imported version?')){db.plates[i]=p;u++}}
+      else{db.plates.push(p);n++}});
+    if(ps.length)db.currentId=db.currentId||ps[0].id;save();render();toast(`Imported ${n} new, replaced ${u}`);
+  }catch(err){alert('Import failed: '+err.message)}
+};
+function exportCSV(p){
+  const obs=p.observations;const head=['Well','Row','Column','Condition','Protein ('+p.protein.unit+')',...used(p).map(cm=>cm.name+' vol (uL)'),'H2O (uL)',...obs.map(o=>'Score '+o.date),...obs.map(o=>'Note '+o.date)];
+  const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';
+  const lines=[head.map(q).join(',')];
+  allWells(p).forEach(w=>{lines.push([w.id,rowLetter(p,w.r),(+p.startCol||1)+w.c,condFull(w),fmt(w.prot),...w.comps.map(x=>fmtV(x.vol)),fmtV(w.water),
+    ...obs.map(o=>(o.scores[w.id]||{}).s||''),...obs.map(o=>(o.scores[w.id]||{}).n||'')].map(q).join(','))});
+  download((p.name||'plate').replace(/[^\w.-]+/g,'_')+'.csv','﻿'+lines.join('\r\n'),'text/csv');
+}
+
+/* ---------- view: plates ---------- */
+function vPlates(){
+  const rows=db.plates.map(p=>{const h=hits(p).length;return `<tr>
+    <td><b>${esc(p.name)}</b>${p.plateNo?' <span class="muted">#'+esc(p.plateNo)+'</span>':''}<div class="muted">${esc(autoTitle(p))}</div></td>
+    <td>${esc(proteinTxt(p))}</td><td>${esc(p.date)}</td><td>${p.rows} × ${p.cols}</td>
+    <td>${p.observations.length}${latestObs(p)?' <span class="muted">(last '+esc(latestObs(p).date)+')</span>':''}</td>
+    <td>${h?'<span class="ok"><b>'+h+'</b> wells</span>':'<span class="muted">–</span>'}</td>
+    <td style="white-space:nowrap"><button class="b sm p" data-a="open" data-id="${p.id}">Open</button>
+      <button class="b sm" data-a="view" data-id="${p.id}">Score</button>
+      <button class="b sm" data-a="dup" data-id="${p.id}">Duplicate</button>
+      <button class="b sm" data-a="exp" data-id="${p.id}">Export</button>
+      <button class="b sm d" data-a="del" data-id="${p.id}">Delete</button></td></tr>`}).join('');
+  $('#view').innerHTML=`
+  <div class="card"><h2>New plate</h2><div class="row">
+    <button class="b p" data-a="new24">+ Blank 24-well (4×6)</button>
+    <button class="b" data-a="new48">+ Blank 48-well (6×8)</button>
+    <button class="b" data-a="new96">+ Blank 96-well (8×12)</button>
+    <button class="b" data-a="newEx">+ Example from Excel (PEG 8K vs pH)</button>
+    <span style="flex:1"></span>
+    <button class="b" data-a="import">Import JSON…</button>
+    <button class="b" data-a="expAll">Export all (JSON)</button></div>
+    <p class="muted" style="margin:10px 0 0">Data is stored in this browser on this computer. Export a JSON backup now and then, or to move plates to another computer. Tip: “Duplicate” is the fastest way to make the next plate of a series.</p></div>
+  <div class="card"><h2>Plates (${db.plates.length})</h2>
+   ${db.plates.length?`<table class="t plist"><tr><th>Plate</th><th>Protein</th><th>Set up</th><th>Format</th><th>Observations</th><th>Crystal hits</th><th></th></tr>${rows}</table>`:'<p class="muted">No plates yet.</p>'}</div>`;
+  $('#view').onclick=e=>{const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id,p=db.plates.find(x=>x.id===id);
+    const add=np=>{db.plates.push(np);db.currentId=np.id;save();tab='setup';render()};
+    if(a==='new24')add(blankPlate(4,6));if(a==='new48')add(blankPlate(6,8));if(a==='new96')add(blankPlate(8,12));if(a==='newEx')add(examplePlate());
+    if(a==='import')$('#importFile').click();if(a==='expAll')exportJSON(db.plates,'xtalplates-all-'+today()+'.json');
+    if(a==='open'){db.currentId=id;save();tab='setup';render()}
+    if(a==='view'){db.currentId=id;save();tab='viewer';render()}
+    if(a==='exp')exportJSON([p],(p.name||'plate').replace(/[^\w.-]+/g,'_')+'.json');
+    if(a==='dup'){const np=JSON.parse(JSON.stringify(p));np.id=uid();np.observations=[];np.date=today();np.name=p.name+' (copy)';
+      if(/^\d+$/.test(p.plateNo||''))np.plateNo=String(+p.plateNo+1).padStart(p.plateNo.length,'0');np.components.forEach(c=>c.id=uid());add(np)}
+    if(a==='del'&&confirm('Delete plate "'+p.name+'" and all its scores? This cannot be undone (export first if unsure).')){db.plates=db.plates.filter(x=>x.id!==id);if(db.currentId===id)db.currentId=db.plates[0]?.id||null;save();render()}
+  };
+}
+
+/* ---------- view: setup ---------- */
+function fld(label,path,val,cls='w-m',type='text',extra=''){return `<label class="f">${label}<input class="${cls}" type="${type}" data-k="${path}" value="${esc(val)}" ${type==='number'?'step="any"':''} ${extra}></label>`}
+function sel(label,path,val,opts){return `<label class="f">${label}<select data-k="${path}">${opts.map(o=>{const [v,t]=Array.isArray(o)?o:[o,o];return `<option value="${esc(v)}" ${String(v)===String(val)?'selected':''}>${esc(t)}</option>`}).join('')}</select></label>`}
+function specUI(title,path,s,unit){
+  const m=s.mode||'grad';
+  let inner=sel('Mode',path+'.mode',m,[['grad','Gradient (start + step)'],['cols','List per column'],['rows','List per row']]);
+  if(m==='grad')inner+=fld('Start (well 1)'+(unit?' ['+unit+']':''),path+'.start',s.start,'','number')+fld('Step → columns (X)',path+'.incX',s.incX,'','number')+fld('Step ↓ rows (Y)',path+'.incY',s.incY,'','number');
+  else inner+=fld('Values, comma separated ('+(m==='cols'?'one per column':'one per row')+')',path+'.list',s.list,'w-xl');
+  return `<div class="spec"><b>${title}</b>${inner}</div>`;
+}
+function vSetup(){
+  const p=cur();const fmtSel=(FORMATS.find(f=>f.r==p.rows&&f.c==p.cols)||FORMATS[FORMATS.length-1]).n;
+  const comps=p.components.map((cm,i)=>`<div class="comp ${cm.use?'':'off'}">
+    <div class="hd"><label class="f inline"><input type="checkbox" data-k="components.${i}.use" ${cm.use?'checked':''}> use</label>
+      ${sel('Role','components.'+i+'.role',cm.role,ROLES)}
+      ${fld('Name','components.'+i+'.name',cm.name,'w-m')}
+      ${fld('Stock','components.'+i+'.stock',cm.stock,'','number')}
+      ${sel('Unit','components.'+i+'.unit',cm.unit,UNITS)}
+      <label class="f inline"><input type="checkbox" data-k="components.${i}.hasPH" ${cm.hasPH?'checked':''}> has pH</label>
+      <span style="flex:1"></span>
+      <button class="b sm" data-a="up" data-i="${i}" title="Move up">↑</button><button class="b sm" data-a="down" data-i="${i}" title="Move down">↓</button>
+      <button class="b sm d" data-a="delc" data-i="${i}">Remove</button></div>
+    ${specUI('Final conc.','components.'+i+'.conc',cm.conc,cm.unit)}
+    ${cm.hasPH?'<div style="height:6px"></div>'+specUI('pH','components.'+i+'.pH',cm.pH,''):''}
+    <div class="row" style="margin-top:6px">${fld('Varying names (optional, comma separated – e.g. different buffers per row)','components.'+i+'.nameList',cm.nameList,'w-xl')}
+      ${sel('names vary along','components.'+i+'.nameAxis',cm.nameAxis,[['rows','rows'],['cols','columns']])}</div>
+  </div>`).join('');
+  $('#view').innerHTML=`<div class="split"><div>
+  <div class="card"><h2>Plate</h2>
+    <div class="row">${fld('Plate name','name',p.name,'w-l')}${fld('Plate #','plateNo',p.plateNo,'w-s')}${fld('Set-up date','date',p.date,'','date')}${fld('Owner / initials','owner',p.owner,'w-s')}</div>
+    <div class="row" style="margin-top:8px">${sel('Format','_format',fmtSel,FORMATS.map(f=>f.n))}${fld('Rows','rows',p.rows,'w-s','number','min="1" max="26"')}${fld('Columns','cols',p.cols,'w-s','number','min="1" max="48"')}
+      ${fld('First row letter','startRow',p.startRow,'w-s')}${fld('First column #','startCol',p.startCol,'w-s','number')}</div>
+    <div class="row" style="margin-top:8px">${fld('Method','method',p.method,'w-m','text','list="methods"')}${fld('Temperature','temp',p.temp,'w-s')}${fld('Plate type','plateType',p.plateType,'w-m')}</div>
+    <div class="row" style="margin-top:8px">${fld('Volume to prepare / condition (µL)','volume',p.volume,'','number')}${fld('Reservoir vol. (µL)','reservoirVol',p.reservoirVol,'','number')}
+      ${fld('Drop: protein (µL)','dropProt',p.dropProt,'w-s','number')}${fld('+ reservoir (µL)','dropRes',p.dropRes,'w-s','number')}</div>
+    <div class="row" style="margin-top:8px">${fld('Custom title (blank = automatic)','customTitle',p.customTitle,'w-l')}${fld('Extra title text','extraTitle',p.extraTitle,'w-m')}
+      <span class="muted">Title: <b id="ttl">${esc(autoTitle(p))}</b></span></div>
+    <datalist id="methods"><option>Hanging drop</option><option>Sitting drop</option><option>Under oil (microbatch)</option><option>LCP</option></datalist>
+  </div>
+  <div class="card"><h2>Protein</h2><div class="row">${fld('Protein / construct','protein.name',p.protein.name,'w-l')}${sel('Unit','protein.unit',p.protein.unit,['mg/mL','µM','mM'])}${fld('Protein buffer','protein.buffer',p.protein.buffer,'w-l')}</div>
+    <div style="height:8px"></div>${specUI('Concentration','protein.conc',p.protein.conc,p.protein.unit)}
+    <p class="muted" style="margin:6px 0 0">Set a step to vary protein concentration across rows or columns (e.g. [salt] vs [protein] grids).</p></div>
+  <div class="card"><h2>Reservoir components</h2>${comps}<button class="b" data-a="addc">+ Add component</button>
+    <p class="muted">Concentration in well = start + X-step × (column − 1) + Y-step × (row − 1). Stock and final concentrations use the same unit. Use “List” modes for non-linear steps.</p></div>
+  <div class="card"><h2>Notes</h2><textarea data-k="notes">${esc(p.notes)}</textarea></div>
+  </div><div><div class="card" style="position:sticky;top:10px"><h2>Live preview</h2><div id="prev"></div></div></div></div>`;
+  previewSetup();
+  const V=$('#view');
+  V.oninput=V.onchange=e=>{const el=e.target;const k=el.dataset.k;if(!k)return;
+    if(k==='_format'){const f=FORMATS.find(f=>f.n===el.value);if(f&&f.r){p.rows=f.r;p.cols=f.c;save();vSetup()}return}
+    let v=el.type==='checkbox'?el.checked:el.type==='number'?(el.value===''?'':+el.value):el.value;
+    if(k==='rows'||k==='cols'){v=Math.max(1,Math.min(k==='rows'?26:48,Math.round(+v||1)))}
+    setPath(p,k,v);save();
+    const restruct=/\.(mode|hasPH|use|unit)$|^protein\.unit$/.test(k);
+    if(restruct&&e.type==='change'){vSetup();return}
+    if(k==='name'||k==='plateNo')renderTabs();
+    $('#ttl').textContent=autoTitle(p);previewSetup();};
+  V.onclick=e=>{const b=e.target.closest('button[data-a]');if(!b)return;const i=+b.dataset.i;
+    if(b.dataset.a==='addc')p.components.push({id:uid(),use:true,role:'Additive',name:'',nameList:'',nameAxis:'rows',stock:1,unit:'M',conc:spec(0.1),hasPH:false,pH:spec(7)});
+    if(b.dataset.a==='delc'&&confirm('Remove component "'+(p.components[i].name||'')+'"?'))p.components.splice(i,1);
+    if(b.dataset.a==='up'&&i>0)[p.components[i-1],p.components[i]]=[p.components[i],p.components[i-1]];
+    if(b.dataset.a==='down'&&i<p.components.length-1)[p.components[i+1],p.components[i]]=[p.components[i],p.components[i+1]];
+    save();vSetup()};
+}
+function setPath(o,path,v){const k=path.split('.');let x=o;for(let i=0;i<k.length-1;i++)x=x[k[i]];x[k[k.length-1]]=v}
+function plateGrid(p,cell,opts={}){
+  let h=`<div class="plate" style="--nc:${p.cols};grid-template-columns:22px repeat(${p.cols},minmax(${opts.min||70}px,${opts.max||'1fr'}))"><div></div>`;
+  for(let c=0;c<p.cols;c++)h+=`<div class="hdr">${(+p.startCol||1)+c}</div>`;
+  for(let r=0;r<p.rows;r++){h+=`<div class="hdr">${rowLetter(p,r)}</div>`;for(let c=0;c<p.cols;c++)h+=cell(wellData(p,r,c))}
+  return h+'</div>';
+}
+function previewSetup(){const p=cur();
+  const neg=allWells(p).filter(w=>w.water<-1e-6||w.comps.some(x=>isNaN(x.vol)));
+  $('#prev').innerHTML=`<div class="muted" style="margin-bottom:6px">Columns: ${esc(axisDescr(p,'x')||'–')}<br>Rows: ${esc(axisDescr(p,'y')||'–')}<br>Constant: ${esc(constDescr(p)||'–')}<br>Protein: ${esc(proteinTxt(p))}</div>
+  ${neg.length?`<p class="bad">⚠ ${neg.length} well(s) impossible: stocks exceed the volume or a value is missing (${neg.slice(0,6).map(w=>w.id).join(', ')}${neg.length>6?'…':''}).</p>`:''}
+  ${plateGrid(p,w=>`<div class="well ${w.water<0||w.comps.some(x=>isNaN(x.vol))?'neg':''}" title="${esc(w.id+': '+condFull(w))}" style="min-height:40px;cursor:default"><div class="id">${w.id}</div>${esc(condShort(p,w))}</div>`,{min:40})}`;
+}
+
+/* ---------- view: recipe ---------- */
+function recipeHTML(p){
+  const ws=allWells(p);const cols=p.cols;
+  let h=`<div class="ss"><h1>${esc(p.name)} ${p.plateNo?'#'+esc(p.plateNo):''} – pipetting recipe</h1>
+  <div class="meta"><span><b>${esc(autoTitle(p))}</b></span><span>Volume per condition: <b>${fmt(p.volume)} µL</b></span><span>Date: ${esc(p.date)}</span><span>Protein: ${esc(proteinTxt(p))}</span></div>`;
+  h+=`<div class="blk"><b>Stocks needed</b><table class="r"><tr><th>Component</th><th>Stock</th><th>Total for plate (µL)</th><th>+10% (µL)</th></tr>`;
+  used(p).forEach((cm,i)=>{const names=[...new Set(ws.map(w=>w.comps[i].name))];
+    names.forEach(n=>{const tot=ws.filter(w=>w.comps[i].name===n).reduce((a,w)=>a+(isNaN(w.comps[i].vol)?0:w.comps[i].vol),0);
+      let phs='';if(cm.hasPH){const s=[...new Set(ws.filter(w=>w.comps[i].name===n).map(w=>fmt(w.comps[i].pH,2)))];phs=' (pH '+s.join(', ')+')'}
+      h+=`<tr><td>${esc(cm.role)}: ${esc(n)}${esc(phs)}</td><td>${esc(concTxt(cm.stock,cm.unit))}</td><td class="n">${fmtV(tot)}</td><td class="n">${fmtV(tot*1.1)}</td></tr>`})});
+  const wt=ws.reduce((a,w)=>a+w.water,0);h+=`<tr><td>H₂O</td><td></td><td class="n">${fmtV(wt)}</td><td class="n">${fmtV(wt*1.1)}</td></tr></table></div>`;
+  for(let r=0;r<p.rows;r++){const row=ws.filter(w=>w.r===r);
+    h+=`<div class="blk"><table class="r"><tr><th style="width:26%">Row ${rowLetter(p,r)} (µL)</th>${row.map(w=>`<th>${w.id}</th>`).join('')}</tr>`;
+    used(p).forEach((cm,i)=>{h+=`<tr><td>${esc(cm.role)}: ${esc(concTxt(cm.stock,cm.unit))} ${esc(nameVaries(cm)?row.map(w=>w.comps[i].name).filter((v,j,a)=>a.indexOf(v)===j).join('/'):cm.name)}${cm.hasPH&&!axesOf(cm.pH).includes('x')?' pH '+fmt(row[0].comps[i].pH,2):''}</td>${row.map(w=>{const x=w.comps[i];return `<td class="n">${fmtV(x.vol)}${cm.hasPH&&axesOf(cm.pH).includes('x')?'<br><small>pH '+fmt(x.pH,2)+'</small>':''}</td>`}).join('')}</tr>`});
+    h+=`<tr><td>H₂O</td>${row.map(w=>`<td class="n" ${w.water<0?'style="color:#c00;font-weight:700"':''}>${fmtV(w.water)}</td>`).join('')}</tr>`;
+    h+=`<tr><td><i>Final (varying)</i></td>${row.map(w=>`<td style="font-size:7pt">${esc(condShort(p,w))}</td>`).join('')}</tr></table></div>`;}
+  return h+'</div>';
+}
+function vRecipe(){const p=cur();
+  $('#view').innerHTML=`<div class="card"><div class="row"><h2 style="margin:0">Recipe</h2><span style="flex:1"></span><button class="b p" id="pr">Print recipe</button><button class="b" id="csv">Export CSV</button></div></div><div class="card">${recipeHTML(p)}</div>`;
+  $('#pr').onclick=()=>doPrint(recipeHTML(p),'A4 landscape','8mm');$('#csv').onclick=()=>exportCSV(p);
+}
+
+/* ---------- view: summary ---------- */
+function vSummary(){const p=cur();sortObs(p);const lo=latestObs(p);const h=hits(p);
+  const counts={};if(lo)Object.values(lo.scores).forEach(s=>{if(s.s)counts[s.s]=(counts[s.s]||0)+1});
+  const scored=lo?Object.values(lo.scores).filter(s=>s.s).length:0;
+  $('#view').innerHTML=`<div class="card"><div class="row"><h2 style="margin:0">${esc(p.name)} ${p.plateNo?'<span class="muted">#'+esc(p.plateNo)+'</span>':''}</h2><span style="flex:1"></span><button class="b p" id="prs">Print summary</button><button class="b" id="csv">Export CSV</button></div><div style="height:10px"></div>
+   <table class="t" style="width:auto"><tr><th>Title</th><td>${esc(autoTitle(p))}</td><th>Set up</th><td>${esc(p.date)} ${p.owner?'· '+esc(p.owner):''}</td></tr>
+   <tr><th>Protein</th><td>${esc(proteinTxt(p))}${p.protein.buffer?' in '+esc(p.protein.buffer):''}</td><th>Method</th><td>${esc(p.method)}, ${esc(p.temp)}, drop ${fmt(p.dropProt)}+${fmt(p.dropRes)} µL, reservoir ${fmt(p.reservoirVol)} µL</td></tr>
+   <tr><th>Columns</th><td>${esc(axisDescr(p,'x')||'–')}</td><th>Rows</th><td>${esc(axisDescr(p,'y')||'–')}</td></tr>
+   <tr><th>Constant</th><td colspan="3">${esc(constDescr(p)||'–')}</td></tr>
+   ${p.notes?`<tr><th>Notes</th><td colspan="3">${esc(p.notes)}</td></tr>`:''}</table></div>
+  <div class="card"><h2>Plate map ${lo?'<span class="muted">– latest observation '+esc(lo.date)+' (day '+dayDiff(p.date,lo.date)+')</span>':'<span class="muted">– not scored yet</span>'}</h2>
+   ${plateGrid(p,w=>{const s=lo&&lo.scores[w.id];const k=s&&s.s;const st=k&&SC[k]?`background:${SC[k].color};color:${SC[k].fg}`:'';
+     return `<div class="well" style="${st};cursor:default" title="${esc(w.id+': '+condFull(w)+(s&&s.n?'\n'+s.n:''))}"><div class="id">${w.id}</div>${esc(condShort(p,w))}${k?`<span class="sc">${k}</span>`:''}${s&&s.n?' ✎':''}</div>`})}
+   <div class="legend" style="margin-top:10px">${SCORES.map(s=>`<span class="sbtn" style="cursor:default"><span class="sw" style="background:${s.color};color:${s.fg}">${s.k}</span>${s.label}${counts[s.k]?' <b>('+counts[s.k]+')</b>':''}</span>`).join('')}</div>
+   ${lo?`<p class="muted">${scored} of ${p.rows*p.cols} wells scored in the latest observation. ${p.observations.length} observation(s) in total.</p>`:''}</div>
+  <div class="card"><h2>Crystal hits (best score ever)</h2>${h.length?`<table class="t"><tr><th>Well</th><th>Best</th><th>First seen</th><th>Condition</th><th>Protein</th>${p.observations.map(o=>`<th>${esc(o.date)}</th>`).join('')}</tr>
+   ${h.map(({w,b})=>{const first=p.observations.find(o=>o.scores[w.id]&&SC[o.scores[w.id].s]&&SC[o.scores[w.id].s].xtal);
+     return `<tr><td><b>${w.id}</b></td><td><span class="sw" style="display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:middle;background:${SC[b.s].color}"></span> ${b.s} ${SC[b.s].label}</td><td>${esc(first?first.date:'')} ${first?'(day '+dayDiff(p.date,first.date)+')':''}</td><td>${esc(condFull(w))}</td><td>${fmt(w.prot)} ${esc(p.protein.unit)}</td>
+     ${p.observations.map(o=>{const s=o.scores[w.id];return `<td title="${esc(s&&s.n||'')}">${s&&s.s?s.s:''}${s&&s.n?' ✎':''}</td>`}).join('')}</tr>`}).join('')}</table>`:'<p class="muted">No crystals recorded yet.</p>'}</div>
+  <div class="card"><h2>Observation history</h2>${p.observations.length?`<table class="t"><tr><th>Date</th><th>Day</th><th>Scored</th>${SCORES.map(s=>`<th title="${s.label}">${s.k}</th>`).join('')}</tr>${p.observations.map(o=>{const c={};Object.values(o.scores).forEach(s=>{if(s.s)c[s.s]=(c[s.s]||0)+1});
+    return `<tr><td>${esc(o.date)}</td><td>${dayDiff(p.date,o.date)}</td><td>${Object.values(o.scores).filter(s=>s.s).length}</td>${SCORES.map(s=>`<td class="n">${c[s.k]||''}</td>`).join('')}</tr>`}).join('')}</table>`:'<p class="muted">No observations yet – use the Viewer tab.</p>'}</div>`;
+  $('#csv').onclick=()=>exportCSV(p);
+  $('#prs').onclick=()=>{const c=$('#view').cloneNode(true);c.querySelectorAll('button').forEach(b=>b.remove());doPrint('<div style="font-size:10px">'+c.innerHTML+'</div>','A4 landscape','8mm')};
+}
+
+/* ---------- view: label ---------- */
+function labelHTML(p){const s=db.settings;const fs=+s.labelFont||8;
+  const lines=[
+    `<div class="l1" style="font-size:${fs+2}pt"><span>${esc(p.name)}</span><span>${p.plateNo?'#'+esc(p.plateNo):''}</span></div>`,
+    `<div class="ln" style="font-size:${fs}pt">${esc(proteinTxt(p))} · ${esc(p.date)}${p.owner?' · '+esc(p.owner):''}</div>`,
+    `<div class="ln" style="font-size:${fs}pt"><b>${esc(autoTitle(p))}</b></div>`,
+    axisDescr(p,'x')?`<div class="ln" style="font-size:${fs-1}pt">Cols ${(+p.startCol||1)}–${(+p.startCol||1)+p.cols-1}: ${esc(axisDescr(p,'x'))}</div>`:'',
+    axisDescr(p,'y')?`<div class="ln" style="font-size:${fs-1}pt">Rows ${rowLetter(p,0)}–${rowLetter(p,p.rows-1)}: ${esc(axisDescr(p,'y'))}</div>`:'',
+    constDescr(p)?`<div class="ln" style="font-size:${fs-1}pt">+ ${esc(constDescr(p))}</div>`:'',
+    `<div class="ln" style="font-size:${fs-1}pt">${esc(p.method)} ${esc(p.temp)} · ${fmt(p.dropProt)}+${fmt(p.dropRes)} µL</div>`];
+  return `<div class="lbl">${lines.join('')}</div>`;
+}
+function vLabel(){const p=cur();const s=db.settings;const sz=(LABEL_SIZES.find(l=>l.w==s.labelW&&l.h==s.labelH)||LABEL_SIZES[LABEL_SIZES.length-1]).n;
+  $('#view').innerHTML=`<div class="card"><h2>Plate label / sticker</h2><div class="row">
+    ${sel('Label size','_sz',sz,LABEL_SIZES.map(l=>l.n))}${fld('Width (mm)','labelW',s.labelW,'w-s','number')}${fld('Height (mm)','labelH',s.labelH,'w-s','number')}
+    ${fld('Font (pt)','labelFont',s.labelFont,'w-s','number')}${fld('Copies','labelCopies',s.labelCopies,'w-s','number','min="1"')}
+    <button class="b p" id="pr">Print label</button></div>
+    <p class="muted">Each label prints on its own page of exactly the chosen size, which suits Dymo/Brother label printers (choose the matching paper in the print dialog and set margins to “None”). Long lines are cut off; lower the font size if needed.</p>
+    <div style="padding:20px;background:#e9ecf0;border-radius:8px;display:inline-block"><div class="labelprev" id="lp" style="width:${s.labelW}mm;height:${s.labelH}mm">${labelHTML(p)}</div></div></div>`;
+  const V=$('#view');
+  V.oninput=V.onchange=e=>{const k=e.target.dataset.k;if(!k)return;
+    if(k==='_sz'){const l=LABEL_SIZES.find(l=>l.n===e.target.value);if(l&&l.w){s.labelW=l.w;s.labelH=l.h;save();vLabel()}return}
+    s[k]=+e.target.value||1;save();const lp=$('#lp');lp.style.width=s.labelW+'mm';lp.style.height=s.labelH+'mm';lp.innerHTML=labelHTML(p)};
+  $('#pr').onclick=()=>{const n=Math.max(1,+s.labelCopies||1);let h='';for(let i=0;i<n;i++)h+=`<div style="width:${s.labelW}mm;height:${s.labelH}mm;overflow:hidden" class="${i<n-1?'pb':''}">${labelHTML(p)}</div>`;
+    doPrint(h,`${s.labelW}mm ${s.labelH}mm`,'0')};
+}
+
+/* ---------- view: score sheet ---------- */
+function sheetHTML(p){const s=db.settings;const nb=Math.max(0,+s.ssBoxes||0);const obs=p.observations;
+  let h=`<div class="ss"><div style="display:flex;justify-content:space-between;align-items:flex-end"><h1>${esc(p.name)} ${p.plateNo?'#'+esc(p.plateNo):''} – scoring sheet</h1><span style="font-size:9pt">${esc(p.date)}${p.owner?' · '+esc(p.owner):''}</span></div>
+  <div class="meta"><span><b>${esc(autoTitle(p))}</b></span><span>Protein: ${esc(proteinTxt(p))}${p.protein.buffer?' in '+esc(p.protein.buffer):''}</span><span>${esc(p.method)}, ${esc(p.temp)}, drop ${fmt(p.dropProt)}+${fmt(p.dropRes)} µL, reservoir ${fmt(p.reservoirVol)} µL</span>
+  ${constDescr(p)?`<span>Constant: ${esc(constDescr(p))}</span>`:''}</div>`;
+  if(nb&&!s.ssScores)h+=`<div class="meta">Observation dates: ${Array.from({length:nb},(_,i)=>`<span>${i+1}: ________</span>`).join('')}</div>`;
+  if(s.ssScores&&obs.length)h+=`<div class="meta">Recorded observations: ${obs.map((o,i)=>`<span>${i+1}: ${esc(o.date)} (day ${dayDiff(p.date,o.date)})</span>`).join('')}</div>`;
+  h+=`<table class="g"><tr><th style="width:6mm"></th>${Array.from({length:p.cols},(_,c)=>`<th>${(+p.startCol||1)+c}</th>`).join('')}</tr>`;
+  for(let r=0;r<p.rows;r++){h+=`<tr><th>${rowLetter(p,r)}</th>`;
+    for(let c=0;c<p.cols;c++){const w=wellData(p,r,c);
+      const boxes=s.ssScores&&obs.length?obs.map(o=>{const x=o.scores[w.id];return `<span>${x&&x.s?x.s:''}</span>`}).join(''):Array.from({length:nb},()=>'<span></span>').join('');
+      h+=`<td><b>${w.id}</b> <span class="cond">${esc(condShort(p,w))}</span><div class="boxes">${boxes}</div></td>`}
+    h+='</tr>'}
+  h+=`</table><div class="leg"><b>Score:</b>${SCORES.map(x=>`<span><b>${x.k}</b> ${x.label}</span>`).join('')}</div>
+  <div style="margin-top:3mm;font-size:8.5pt">Notes: ______________________________________________________________________________________________</div></div>`;
+  return h;
+}
+function vSheet(){const p=cur();const s=db.settings;
+  $('#view').innerHTML=`<div class="card"><h2>Printable scoring sheet</h2><div class="row">
+    ${fld('Empty score boxes per well','ssBoxes',s.ssBoxes,'w-s','number','min="0" max="10"')}
+    <label class="f inline"><input type="checkbox" data-k="ssScores" ${s.ssScores?'checked':''}> fill in scores already recorded</label>
+    <button class="b p" id="pr">Print scoring sheet</button></div></div>
+    <div class="card" id="sh">${sheetHTML(p)}</div>`;
+  const V=$('#view');V.oninput=V.onchange=e=>{const k=e.target.dataset.k;if(!k)return;s[k]=e.target.type==='checkbox'?e.target.checked:+e.target.value;save();$('#sh').innerHTML=sheetHTML(p)};
+  $('#pr').onclick=()=>doPrint(sheetHTML(p),'A4 landscape','8mm');
+}
+
+/* ---------- view: viewer / scoring ---------- */
+let vsel={r:0,c:0},obsId=null;
+function vViewer(){const p=cur();sortObs(p);
+  if(!p.observations.find(o=>o.id===obsId))obsId=latestObs(p)?.id||null;
+  const o=p.observations.find(x=>x.id===obsId);
+  vsel.r=Math.min(vsel.r,p.rows-1);vsel.c=Math.min(vsel.c,p.cols-1);
+  const avail=Math.min(900,(window.innerWidth||1000)-(window.innerWidth>1100?580:80));const wsz=Math.max(30,Math.min(84,Math.floor(avail/p.cols)-8));
+  let grid=`<div class="plate" style="grid-template-columns:22px repeat(${p.cols},${wsz}px);--ws:${wsz}px"><div></div>`;
+  for(let c=0;c<p.cols;c++)grid+=`<div class="hdr">${(+p.startCol||1)+c}</div>`;
+  for(let r=0;r<p.rows;r++){grid+=`<div class="hdr">${rowLetter(p,r)}</div>`;
+    for(let c=0;c<p.cols;c++){const id=wellId(p,r,c);const s=o&&o.scores[id];const k=s&&s.s;const sc=k&&SC[k];const best=bestScore(p,id);
+      grid+=`<div class="vwell ${vsel.r===r&&vsel.c===c?'sel':''} ${k?'':'uns'}" data-r="${r}" data-c="${c}" style="${sc?`background:${sc.color};color:${sc.fg}`:''}" title="${esc(id+': '+condFull(wellData(p,r,c)))}">
+        <span class="id">${id}</span><span class="c">${k||''}</span>${s&&s.n?'<span class="nt">✎</span>':''}${!k&&best&&SC[best.s].xtal?'<span class="nt" title="crystals seen earlier">★</span>':''}</div>`}}
+  grid+='</div>';
+  const w=wellData(p,vsel.r,vsel.c);const cs=o&&o.scores[w.id]||{};
+  const hist=p.observations.map(x=>{const s=x.scores[w.id];return `<tr ${x.id===obsId?'style="background:#fff7e6"':''}><td>${esc(x.date)}</td><td>${dayDiff(p.date,x.date)}</td><td>${s&&s.s?`<span class="sw" style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${SC[s.s].color};border:1px solid #888"></span> ${s.s} ${SC[s.s].label}`:'<span class="muted">–</span>'}</td><td>${esc(s&&s.n||'')}</td></tr>`}).join('');
+  $('#view').innerHTML=`<div class="card"><div class="row">
+    <label class="f">Observation${sel('','_obs',obsId||'',p.observations.length?p.observations.map(x=>[x.id,x.date+' (day '+dayDiff(p.date,x.date)+')']):[['','– none –']]).replace(/^<label class="f">|<\/label>$/g,'')}</label>
+    <label class="f">Date of new observation<input type="date" id="nd" value="${today()}"></label>
+    <button class="b p" id="newo">+ New observation</button>
+    <label class="f inline"><input type="checkbox" id="carry" checked> pre-fill from previous</label>
+    ${o?`<label class="f">Change date<input type="date" id="cd" value="${esc(o.date)}"></label><button class="b d sm" id="delo">Delete observation</button>`:''}
+    <span style="flex:1"></span><span class="muted">${esc(p.name)} · ${esc(autoTitle(p))}</span></div></div>
+  ${o?`<div class="split"><div class="card"><h2>Plate – ${esc(o.date)} <span class="muted">(day ${dayDiff(p.date,o.date)})</span></h2>${grid}
+    <p class="muted" style="margin-top:12px">Click a well, then a score. Keyboard: <span class="kbd">← ↑ → ↓</span> move, <span class="kbd">0</span>–<span class="kbd">9</span> / <span class="kbd">X</span> score (and jump to next well), <span class="kbd">Del</span> clear, <span class="kbd">N</span> note. ★ = crystals seen in an earlier observation.</p></div>
+   <div class="card"><h2>Well ${w.id}</h2>
+    <div style="margin-bottom:8px">${esc(condFull(w))}<br><span class="muted">Protein ${fmt(w.prot)} ${esc(p.protein.unit)}</span></div>
+    <div class="legend" id="sbtns">${SCORES.map(s=>`<button class="sbtn ${cs.s===s.k?'on':''}" data-s="${s.k}"><span class="sw" style="background:${s.color};color:${s.fg}">${s.k}</span>${s.label}</button>`).join('')}
+      <button class="sbtn" data-s="">✕ clear</button></div>
+    <label class="f" style="margin-top:10px">Note (morphology, size, photo #…)<textarea id="note">${esc(cs.n||'')}</textarea></label>
+    <h3>History of ${w.id}</h3><table class="t"><tr><th>Date</th><th>Day</th><th>Score</th><th>Note</th></tr>${hist}</table>
+    <div class="row" style="margin-top:10px"><button class="b sm" id="fillClear">Mark all unscored wells “0 Clear”</button></div>
+   </div></div>
+   <div class="qbar"><div class="wc"><b>${w.id}</b> · ${esc(condFull(w))}${cs.n?' · ✎ '+esc(cs.n):''}</div><button class="nav" data-q="prev" title="Previous well">‹</button><span class="wid">${w.id}</span><button class="nav" data-q="next" title="Next well">›</button>
+     ${SCORES.map(s=>`<button data-q="${s.k}" class="${cs.s===s.k?'on':''}" style="background:${s.color};color:${s.fg}" title="${s.label}">${s.k}</button>`).join('')}
+     <button class="nav" data-q="clr" title="Clear">✕</button><button class="nav" data-q="note" title="Note">✎</button></div>`:`<div class="card"><p>No observation yet for this plate. Pick a date and press <b>+ New observation</b> to start scoring.</p></div>`}`;
+  const V=$('#view');
+  const step=d=>{let i=vsel.r*p.cols+vsel.c+d;i=Math.max(0,Math.min(p.rows*p.cols-1,i));vsel={r:Math.floor(i/p.cols),c:i%p.cols}};
+  V.onclick=e=>{const we=e.target.closest('.vwell');if(we){vsel={r:+we.dataset.r,c:+we.dataset.c};vViewer();return}
+    const q=e.target.closest('.qbar button[data-q]');if(q&&o){const k=q.dataset.q;
+      if(k==='prev')step(-1);else if(k==='next')step(1);else if(k==='clr')setScore(p,o,w.id,'');
+      else if(k==='note'){$('#note').scrollIntoView({block:'center'});$('#note').focus();return}
+      else{setScore(p,o,w.id,k);step(1)}
+      vViewer();return}
+    const sb=e.target.closest('.sbtn[data-s]');if(sb&&o){setScore(p,o,w.id,sb.dataset.s);vViewer();return}};
+  V.onchange=e=>{if(e.target.dataset.k==='_obs'){obsId=e.target.value;vViewer()}
+    if(e.target.id==='cd'&&o&&e.target.value){o.date=e.target.value;save();vViewer()}};
+  $('#newo').onclick=()=>{const d=$('#nd').value||today();const prev=latestObs(p);
+    const no={id:uid(),date:d,scores:$('#carry').checked&&prev?JSON.parse(JSON.stringify(prev.scores)):{}};
+    p.observations.push(no);sortObs(p);obsId=no.id;save();vViewer();toast('Observation '+d+' created')};
+  if(o){$('#delo').onclick=()=>{if(confirm('Delete observation of '+o.date+'?')){p.observations=p.observations.filter(x=>x!==o);obsId=null;save();vViewer()}};
+    $('#note').oninput=e=>{o.scores[w.id]=o.scores[w.id]||{s:''};o.scores[w.id].n=e.target.value;save()};
+    $('#note').onblur=()=>vViewer();
+    $('#fillClear').onclick=()=>{allWells(p).forEach(x=>{const s=o.scores[x.id];if(!s||!s.s)o.scores[x.id]={s:'0',n:s?s.n||'':''}});save();vViewer()};}
+}
+function setScore(p,o,id,k){o.scores[id]=o.scores[id]||{s:'',n:''};o.scores[id].s=k;if(!k&&!o.scores[id].n)delete o.scores[id];save()}
+document.addEventListener('keydown',e=>{
+  if(tab!=='viewer')return;if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;if(e.metaKey||e.ctrlKey||e.altKey)return;
+  const p=cur();const o=p&&p.observations.find(x=>x.id===obsId);if(!o)return;const id=wellId(p,vsel.r,vsel.c);
+  const mv=(dr,dc)=>{vsel.r=Math.max(0,Math.min(p.rows-1,vsel.r+dr));vsel.c=Math.max(0,Math.min(p.cols-1,vsel.c+dc))};
+  const next=()=>{if(vsel.c<p.cols-1)vsel.c++;else if(vsel.r<p.rows-1){vsel.r++;vsel.c=0}};
+  let k=e.key;
+  if(k==='ArrowRight')mv(0,1);else if(k==='ArrowLeft')mv(0,-1);else if(k==='ArrowUp')mv(-1,0);else if(k==='ArrowDown')mv(1,0);
+  else if(/^[0-9]$/.test(k)||k==='x'||k==='X'){setScore(p,o,id,k.toUpperCase());next()}
+  else if(k==='Delete'||k==='Backspace'){setScore(p,o,id,'')}
+  else if(k==='n'||k==='N'){e.preventDefault();vViewer();$('#note').focus();return}
+  else return;
+  e.preventDefault();vViewer();
+});
+
+/* ---------- printing ---------- */
+function doPrint(html,size,margin){$('#pagestyle').textContent=`@page{size:${size};margin:${margin}}`;$('#print').innerHTML=html;setTimeout(()=>window.print(),50)}
+window.addEventListener('afterprint',()=>{$('#print').innerHTML=''});
+
+/* ---------- installable app (PWA) ---------- */
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>console.warn('SW',e)));
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+}
+let installEvt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;$('#installBtn').style.display='inline-block'});
+$('#installBtn').onclick=async()=>{if(!installEvt)return;installEvt.prompt();await installEvt.userChoice;installEvt=null;$('#installBtn').style.display='none'};
+window.addEventListener('resize',()=>{if(tab==='viewer'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName))vViewer()});
+
+render();
+</script>
+</body>
+</html>
