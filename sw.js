@@ -1,6 +1,6 @@
 // XtalPlates service worker: caches the app so it opens offline.
 // Bump VERSION whenever index.html changes so devices pick up the update.
-const VERSION = 'xtalplates-v2';
+const VERSION = 'xtalplates-v3';
 const FILES = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {

@@ -162,6 +162,8 @@ header{padding-top:calc(10px + env(safe-area-inset-top))}
 /* ============================================================
    XtalPlates – single-file app.  Data lives in localStorage
    (key xtalplates.v1); use Backup/Import JSON to move or archive.
+   New plates are drafts until "Save plate" (Setup tab). Optional storage
+   folder (Chrome/Edge): one JSON file per saved plate, see FS below.
    Logic follows the Excel "Xtal_setup_scoresheet" workbook:
    concentration(well) = start + incX*(col-1) + incY*(row-1)
    stock volume       = final / stock * volume
@@ -212,7 +214,7 @@ function examplePlate(){ // reproduces the Excel example sheet
     rows:6,cols:8,startRow:'A',startCol:1,plateType:'24/48-well hanging drop',method:'Hanging drop',temp:'20 °C',
     volume:1000,reservoirVol:500,dropProt:1,dropRes:1,
     protein:{name:'ICCG-H218Y',unit:'mg/mL',conc:spec(10),buffer:''},
-    customTitle:'',extraTitle:'',notes:'Converted from Xtal_setup_scoresheet6x4_Sep2020.xlsx',
+    draft:true,customTitle:'',extraTitle:'',notes:'Converted from Xtal_setup_scoresheet6x4_Sep2020.xlsx',
     components:[
       {id:uid(),use:true,role:'Precipitant',name:'PEG 8K',nameList:'',nameAxis:'rows',stock:50,unit:'%',conc:spec(14,2,0),hasPH:false,pH:spec(7)},
       {id:uid(),use:true,role:'Buffer',name:'Na-Cacodylate',nameList:'',nameAxis:'rows',stock:1,unit:'M',conc:spec(0.1),hasPH:true,pH:spec(5.1,0,0.7)},
@@ -222,7 +224,7 @@ function examplePlate(){ // reproduces the Excel example sheet
 function blankPlate(r=4,c=6){
   return {id:uid(),name:'New plate',plateNo:'',date:today(),owner:'',rows:r,cols:c,startRow:'A',startCol:1,
     plateType:'',method:'Hanging drop',temp:'20 °C',volume:1000,reservoirVol:500,dropProt:1,dropRes:1,
-    protein:{name:'',unit:'mg/mL',conc:spec(10),buffer:''},customTitle:'',extraTitle:'',notes:'',
+    protein:{name:'',unit:'mg/mL',conc:spec(10),buffer:''},draft:true,customTitle:'',extraTitle:'',notes:'',
     components:[
       {id:uid(),use:true,role:'Precipitant',name:'PEG 3350',nameList:'',nameAxis:'rows',stock:50,unit:'%',conc:spec(10,2,0),hasPH:false,pH:spec(7)},
       {id:uid(),use:true,role:'Buffer',name:'HEPES',nameList:'',nameAxis:'rows',stock:1,unit:'M',conc:spec(0.1),hasPH:true,pH:spec(6.5,0,0.5)},
@@ -231,12 +233,13 @@ function blankPlate(r=4,c=6){
 let db=load();
 function load(){
   try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.plates))return fix(d)}catch(e){}
-  const p=examplePlate();return {version:1,plates:[p],currentId:p.id,settings:{labelW:89,labelH:36,labelFont:8,labelCopies:1,labelMini:false,ssBoxes:5,ssScores:false}};
+  const p=examplePlate();delete p.draft;return {version:1,plates:[p],currentId:p.id,settings:{labelW:89,labelH:36,labelFont:8,labelCopies:1,labelMini:false,ssBoxes:5,ssScores:false,folderAuto:true,dlOnSave:true}};
 }
-function fix(d){d.settings=Object.assign({labelW:89,labelH:36,labelFont:8,labelCopies:1,labelMini:false,ssBoxes:5,ssScores:false},d.settings||{});
+function fix(d){d.settings=Object.assign({labelW:89,labelH:36,labelFont:8,labelCopies:1,labelMini:false,ssBoxes:5,ssScores:false,folderAuto:true,dlOnSave:true},d.settings||{});
   d.plates.forEach(p=>{p.observations=p.observations||[];p.components=p.components||[];p.protein=p.protein||{name:'',unit:'mg/mL',conc:spec(10)};});return d}
 let saveT;
-function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Could not save: '+e.message)}},150)}
+function save(){clearTimeout(saveT);saveT=setTimeout(saveNow,150);fsAutoQueue()}
+function saveNow(){clearTimeout(saveT);try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){alert('Could not save: '+e.message);return false}}
 const cur=()=>db.plates.find(p=>p.id===db.currentId)||null;
 
 /* ---------- chemistry ---------- */
@@ -322,7 +325,7 @@ let tab=(TABS.find(t=>t[0]===location.hash.slice(1))||['plates'])[0];
 function renderTabs(){
   const has=!!cur();
   $('#tabs').innerHTML=TABS.map(([k,n])=>`<button data-t="${k}" class="${k===tab?'on':''}" ${!has&&k!=='plates'?'disabled':''}>${n}</button>`).join('');
-  $('#plateSel').innerHTML=db.plates.length?db.plates.map(p=>`<option value="${p.id}" ${p.id===db.currentId?'selected':''}>${esc(p.name)}${p.plateNo?' #'+esc(p.plateNo):''}</option>`).join(''):'<option>(no plates)</option>';
+  $('#plateSel').innerHTML=db.plates.length?db.plates.map(p=>`<option value="${p.id}" ${p.id===db.currentId?'selected':''}>${esc(p.name)}${p.plateNo?' #'+esc(p.plateNo):''}${p.draft?' (draft – not saved)':''}</option>`).join(''):'<option>(no plates)</option>';
 }
 $('#tabs').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){tab=b.dataset.t;render()}};
 $('#plateSel').onchange=e=>{db.currentId=e.target.value;save();render()};
@@ -354,9 +357,102 @@ function exportCSV(p){
   download((p.name||'plate').replace(/[^\w.-]+/g,'_')+'.csv','﻿'+lines.join('\r\n'),'text/csv');
 }
 
+/* ---------- save & storage folder ----------
+   Chrome / Edge (desktop): File System Access API. The chosen folder handle is kept in
+   IndexedDB; each saved plate is written as <name>__<id>.json (same format as Export, so
+   Import can read it). Other browsers (Safari, iPad, Firefox): Save downloads the file. */
+const FS={ok:typeof window.showDirectoryPicker==='function',dir:null,perm:'none',names:{},pending:new Set(),busy:false};
+function kv(mode,fn){return new Promise((res,rej)=>{const o=indexedDB.open('xtalplates-fs',1);
+  o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onerror=()=>rej(o.error);
+  o.onsuccess=()=>{const t=o.result.transaction('kv',mode);const r=fn(t.objectStore('kv'));t.oncomplete=()=>{o.result.close();res(r&&r.result)};t.onerror=()=>rej(t.error)}})}
+async function fsInit(){if(!FS.ok)return;
+  try{const h=await kv('readonly',st=>st.get('dir'));if(h){FS.dir=h;FS.perm=await h.queryPermission({mode:'readwrite'})}}catch(e){console.warn('folder',e)}
+  if(FS.dir&&(tab==='setup'||tab==='plates'))render()}
+function plateFile(p){return (((p.plateNo?p.plateNo+'_':'')+(p.name||'plate')).replace(/[^\w.-]+/g,'_').replace(/^_+|_+$/g,'').slice(0,70)||'plate')+'__'+p.id+'.json'}
+function plateJSON(p){return JSON.stringify({app:'XtalPlates',version:1,exported:new Date().toISOString(),plates:[p]},null,1)}
+async function fsPerm(ask){if(!FS.dir)return false;
+  try{FS.perm=ask?await FS.dir.requestPermission({mode:'readwrite'}):await FS.dir.queryPermission({mode:'readwrite'})}catch(e){FS.perm='denied'}
+  return FS.perm==='granted'}
+async function fsWrite(p){const name=plateFile(p);
+  const fh=await FS.dir.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(plateJSON(p));await w.close();
+  if(FS.names[p.id]!==name){ // plate renamed: remove its old file
+    for await(const [n,h] of FS.dir.entries())if(h.kind==='file'&&n!==name&&n.endsWith('__'+p.id+'.json'))await FS.dir.removeEntry(n).catch(()=>{});
+    FS.names[p.id]=name}
+  FS.pending.delete(p.id)}
+async function fsWriteMany(ps){let n=0,err=null;for(const p of ps){try{await fsWrite(p);n++}catch(e){err=e;FS.pending.add(p.id)}}
+  if(err)alert('Could not write '+(ps.length-n)+' plate file(s) to the folder: '+err.message+'\n\nThe data is still saved inside the app.');return n}
+let fsT;
+function fsAutoQueue(){const p=cur();if(!FS.dir||!p||p.draft)return;
+  if(FS.perm!=='granted'||!db.settings.folderAuto){FS.pending.add(p.id);return}
+  FS.pending.add(p.id);clearTimeout(fsT);fsT=setTimeout(fsFlush,1500)}
+async function fsFlush(){if(FS.busy){clearTimeout(fsT);fsT=setTimeout(fsFlush,800);return}
+  if(!FS.dir||FS.perm!=='granted'||!FS.pending.size)return;FS.busy=true;
+  try{for(const id of [...FS.pending]){const p=db.plates.find(x=>x.id===id);if(!p||p.draft){FS.pending.delete(id);continue}
+      try{await fsWrite(p)}catch(e){console.warn('folder write',e);if(e.name==='NotAllowedError'){FS.perm='prompt';refreshSaveCard()}break}}}
+  finally{FS.busy=false}}
+async function fsReadFolder(){const out=[];
+  for await(const [n,h] of FS.dir.entries()){if(h.kind!=='file'||!/\.json$/i.test(n))continue;
+    try{const d=JSON.parse(await (await h.getFile()).text());const ps=Array.isArray(d)?d:(d.plates||(d.id?[d]:[]));
+      ps.forEach(p=>{if(p&&p.id&&p.components){out.push(p);if(n.endsWith('__'+p.id+'.json'))FS.names[p.id]=n}})}catch(e){console.warn('skip',n,e)}}
+  return out}
+async function fsLoad(ask=true){const ps=await fsReadFolder();
+  const fresh=ps.filter(p=>!db.plates.some(x=>x.id===p.id)),old=ps.filter(p=>db.plates.some(x=>x.id===p.id));
+  if(!ps.length){if(ask)toast('No plate files in this folder');return}
+  fresh.forEach(p=>{fix({plates:[p]});p.draft=false;db.plates.push(p)});
+  let u=0;if(old.length&&ask&&confirm(old.length+' plate(s) in the folder already exist in the app.\nReplace them with the folder versions? (Cancel keeps the app versions.)'))
+    old.forEach(p=>{fix({plates:[p]});p.draft=false;const i=db.plates.findIndex(x=>x.id===p.id);db.plates[i]=p;u++});
+  if(!db.currentId&&db.plates[0])db.currentId=db.plates[0].id;saveNow();render();
+  toast(`Loaded ${fresh.length} new plate(s)${u?', replaced '+u:''} from the folder`)}
+function refreshSaveCard(){const el=$('#saveCard');if(el&&tab==='setup'&&cur())el.innerHTML=saveCardHTML(cur())}
+function saveCardHTML(p){const s=db.settings;
+  const st=p.draft?'<span class="pill" style="background:#fff1d6;color:#9a5b00">Draft – not in the plates list yet</span>'
+    :'<span class="pill" style="background:#e3f5e9;color:var(--ok)">Saved'+(p.savedAt?' '+esc(new Date(p.savedAt).toLocaleString([], {dateStyle:'short',timeStyle:'short'})):'')+'</span>';
+  let folder;
+  if(FS.ok){
+    const stat=!FS.dir?'<span class="muted">No folder chosen: plates are kept only inside this browser.</span>'
+      :FS.perm==='granted'?'<span class="ok">✓ connected</span>'
+      :'<span class="bad">needs permission</span> <button class="b sm" data-fs="reconnect">Reconnect</button>';
+    folder=`<div class="row" style="margin-top:10px;align-items:center">
+      <label class="f">Storage folder for all plates (local or network)<input class="w-l" readonly value="${esc(FS.dir?FS.dir.name:'')}" placeholder="– not chosen –"></label>
+      <button class="b" data-fs="choose">${FS.dir?'Change folder…':'Choose folder…'}</button>
+      ${FS.dir?'<button class="b" data-fs="load">Load plates from folder</button><button class="b sm d" data-fs="forget">Disconnect</button>':''}
+      <span>${stat}</span></div>
+     ${FS.dir?`<label class="f inline" style="margin-top:8px"><input type="checkbox" data-set="folderAuto" ${s.folderAuto?'checked':''}> also write changes (edits, scores) to the folder automatically</label>`:''}
+     <p class="muted" style="margin:6px 0 0">Each saved plate becomes one file in this folder (<code>name__id.json</code>). For a network share, connect it first (Mac Finder: Go ▸ Connect to Server), then pick a sub-folder on it. The browser shows only the folder’s name, never the full path. Use a dedicated folder, e.g. Documents/XtalPlates.</p>`;
+  }else{
+    folder=`<p class="muted" style="margin:10px 0 0"><b>Storage folder:</b> this browser (Safari, iPad/iPhone or Firefox) does not let web apps write into a folder. Use Chrome or Edge on the computer to pick a local or network folder. Here, Save can download the plate file instead, which you can then move to your folder.</p>
+     <label class="f inline" style="margin-top:6px"><input type="checkbox" data-set="dlOnSave" ${s.dlOnSave?'checked':''}> download the plate file (.json) when I press Save</label>`;
+  }
+  return `<div class="row" style="align-items:center"><h2 style="margin:0">Save</h2>${st}<span style="flex:1"></span>
+    <button class="b p" data-fs="save" style="font-size:15px;padding:8px 18px">${p.draft?'✓ Finish &amp; save plate':'✓ Save plate'}</button></div>${folder}`;
+}
+async function fsAction(a,p){
+  try{
+    if(a==='save'){const wasDraft=!!p.draft;
+      const permP=FS.dir?fsPerm(true):null; // ask inside the click, before any other await
+      p.draft=false;p.savedAt=new Date().toISOString();if(!saveNow())return;
+      let msg=wasDraft?'Plate added to the plates list':'Plate saved';
+      if(FS.dir){if(await permP){const n=await fsWriteMany([p,...db.plates.filter(x=>x!==p&&!x.draft&&FS.pending.has(x.id))]);if(n)msg+=' · file written to '+FS.dir.name}
+        else msg+=' (folder permission refused: file not written)'}
+      else if(!FS.ok&&db.settings.dlOnSave){download(plateFile(p),plateJSON(p));msg+=' · file downloaded'}
+      toast(msg);if(wasDraft)tab='plates';render();return}
+    if(a==='choose'){let d;try{d=await window.showDirectoryPicker({id:'xtalplates',mode:'readwrite',startIn:'documents'})}catch(e){if(e.name==='AbortError')return;throw e}
+      FS.dir=d;FS.perm='granted';FS.names={};FS.pending.clear();await kv('readwrite',st=>st.put(d,'dir'));
+      const inFolder=await fsReadFolder();const missing=inFolder.filter(x=>!db.plates.some(y=>y.id===x.id)).length;
+      const n=await fsWriteMany(db.plates.filter(x=>!x.draft));
+      toast(`Folder “${d.name}” connected · ${n} plate file(s) written`);
+      if(missing&&confirm(`The folder “${d.name}” also has ${missing} plate(s) that are not in the app. Load them into the plates list?`))await fsLoad(false);
+      else render();return}
+    if(a==='reconnect'){if(await fsPerm(true)){const n=await fsWriteMany(db.plates.filter(x=>!x.draft&&FS.pending.has(x.id)));toast('Folder reconnected'+(n?' · '+n+' file(s) updated':''))}render();return}
+    if(a==='load'){if(await fsPerm(true))await fsLoad(true);else toast('Folder permission refused');return}
+    if(a==='forget'){if(!confirm('Disconnect the folder “'+FS.dir.name+'”? Files already in it are kept.'))return;
+      await kv('readwrite',st=>st.delete('dir'));FS.dir=null;FS.perm='none';render();return}
+  }catch(e){alert('Folder error: '+e.message)}
+}
+
 /* ---------- view: plates ---------- */
 function vPlates(){
-  const rows=db.plates.map(p=>{const h=hits(p).length;return `<tr>
+  const row=p=>{const h=hits(p).length;return `<tr>
     <td><b>${esc(p.name)}</b>${p.plateNo?' <span class="muted">#'+esc(p.plateNo)+'</span>':''}<div class="muted">${esc(autoTitle(p))}</div></td>
     <td>${esc(proteinTxt(p))}</td><td>${esc(p.date)}</td><td>${p.rows} × ${p.cols}</td>
     <td>${p.observations.length}${latestObs(p)?' <span class="muted">(last '+esc(latestObs(p).date)+')</span>':''}</td>
@@ -365,7 +461,10 @@ function vPlates(){
       <button class="b sm" data-a="view" data-id="${p.id}">Score</button>
       <button class="b sm" data-a="dup" data-id="${p.id}">Duplicate</button>
       <button class="b sm" data-a="exp" data-id="${p.id}">Export</button>
-      <button class="b sm d" data-a="del" data-id="${p.id}">Delete</button></td></tr>`}).join('');
+      <button class="b sm d" data-a="del" data-id="${p.id}">Delete</button></td></tr>`};
+  const saved=db.plates.filter(p=>!p.draft),drafts=db.plates.filter(p=>p.draft);
+  const head='<tr><th>Plate</th><th>Protein</th><th>Set up</th><th>Format</th><th>Observations</th><th>Crystal hits</th><th></th></tr>';
+  const fsNote=FS.ok?(FS.dir?'Saved plates are also written as files to the storage folder <b>'+esc(FS.dir.name)+'</b>'+(FS.perm==='granted'?'':' (needs permission again: open a plate’s Setup tab and press Save)')+'.':'Tip: choose a storage folder in the Setup tab to keep a file of every plate on your disk or a network share.'):'This browser cannot write to a folder directly; Save downloads a file of the plate instead (see Setup tab).';
   $('#view').innerHTML=`
   <div class="card"><h2>New plate</h2><div class="row">
     <button class="b p" data-a="new24">+ Blank 24-well (4×6)</button>
@@ -375,9 +474,10 @@ function vPlates(){
     <span style="flex:1"></span>
     <button class="b" data-a="import">Import JSON…</button>
     <button class="b" data-a="expAll">Export all (JSON)</button></div>
-    <p class="muted" style="margin:10px 0 0">Data is stored in this browser on this computer. Export a JSON backup now and then, or to move plates to another computer. Tip: “Duplicate” is the fastest way to make the next plate of a series.</p></div>
-  <div class="card"><h2>Plates (${db.plates.length})</h2>
-   ${db.plates.length?`<table class="t plist"><tr><th>Plate</th><th>Protein</th><th>Set up</th><th>Format</th><th>Observations</th><th>Crystal hits</th><th></th></tr>${rows}</table>`:'<p class="muted">No plates yet.</p>'}</div>`;
+    <p class="muted" style="margin:10px 0 0">Data is stored in this browser on this computer. ${fsNote} Export a JSON backup now and then, or to move plates to another computer. Tip: “Duplicate” is the fastest way to make the next plate of a series.</p></div>
+  ${drafts.length?`<div class="card" style="border-color:#f0c36d;background:#fffaf0"><h2>Drafts – not saved yet (${drafts.length})</h2><p class="muted" style="margin:0 0 8px">Open a draft and press <b>Save plate</b> in the Setup tab to add it to the plates list.</p><table class="t plist">${head}${drafts.map(row).join('')}</table></div>`:''}
+  <div class="card"><h2>Plates (${saved.length})</h2>
+   ${saved.length?`<table class="t plist">${head}${saved.map(row).join('')}</table>`:'<p class="muted">No saved plates yet.</p>'}</div>`;
   $('#view').onclick=e=>{const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id,p=db.plates.find(x=>x.id===id);
     const add=np=>{db.plates.push(np);db.currentId=np.id;save();tab='setup';render()};
     if(a==='new24')add(blankPlate(4,6));if(a==='new48')add(blankPlate(6,8));if(a==='new96')add(blankPlate(8,12));if(a==='newEx')add(examplePlate());
@@ -385,9 +485,9 @@ function vPlates(){
     if(a==='open'){db.currentId=id;save();tab='setup';render()}
     if(a==='view'){db.currentId=id;save();tab='viewer';render()}
     if(a==='exp')exportJSON([p],(p.name||'plate').replace(/[^\w.-]+/g,'_')+'.json');
-    if(a==='dup'){const np=JSON.parse(JSON.stringify(p));np.id=uid();np.observations=[];np.date=today();np.name=p.name+' (copy)';
+    if(a==='dup'){const np=JSON.parse(JSON.stringify(p));np.id=uid();np.observations=[];np.date=today();np.draft=true;delete np.savedAt;np.name=p.name+' (copy)';
       if(/^\d+$/.test(p.plateNo||''))np.plateNo=String(+p.plateNo+1).padStart(p.plateNo.length,'0');np.components.forEach(c=>c.id=uid());add(np)}
-    if(a==='del'&&confirm('Delete plate "'+p.name+'" and all its scores? This cannot be undone (export first if unsure).')){db.plates=db.plates.filter(x=>x.id!==id);if(db.currentId===id)db.currentId=db.plates[0]?.id||null;save();render()}
+    if(a==='del'&&confirm('Delete plate "'+p.name+'" and all its scores? This cannot be undone (export first if unsure).'+(FS.dir&&!p.draft?'\n\nIts file in the storage folder is kept; delete it there yourself if you want it gone.':''))){db.plates=db.plates.filter(x=>x.id!==id);if(db.currentId===id)db.currentId=db.plates[0]?.id||null;save();render()}
   };
 }
 
@@ -419,6 +519,7 @@ function vSetup(){
       ${sel('names vary along','components.'+i+'.nameAxis',cm.nameAxis,[['rows','rows'],['cols','columns']])}</div>
   </div>`).join('');
   $('#view').innerHTML=`<div class="split"><div>
+  <div class="card" id="saveCard">${saveCardHTML(p)}</div>
   <div class="card"><h2>Plate</h2>
     <div class="row">${fld('Plate name','name',p.name,'w-l')}${fld('Plate #','plateNo',p.plateNo,'w-s')}${fld('Set-up date','date',p.date,'','date')}${fld('Owner / initials','owner',p.owner,'w-s')}</div>
     <div class="row" style="margin-top:8px">${sel('Format','_format',fmtSel,FORMATS.map(f=>f.n))}${fld('Rows','rows',p.rows,'w-s','number','min="1" max="26"')}${fld('Columns','cols',p.cols,'w-s','number','min="1" max="48"')}
@@ -436,10 +537,14 @@ function vSetup(){
   <div class="card"><h2>Reservoir components</h2>${comps}<button class="b" data-a="addc">+ Add component</button>
     <p class="muted">Concentration in well = start + X-step × (column − 1) + Y-step × (row − 1). Stock and final concentrations use the same unit. Use “List” modes for non-linear steps.</p></div>
   <div class="card"><h2>Notes</h2><textarea data-k="notes">${esc(p.notes)}</textarea></div>
+  <div class="card"><div class="row" style="align-items:center"><button class="b p" data-fs="save" style="font-size:15px;padding:9px 18px">${p.draft?'✓ Finish &amp; save plate':'✓ Save plate'}</button>
+    <span class="muted">${p.draft?'Adds the plate to the plates list':'Saves now'}${FS.dir?' and writes its file to <b>'+esc(FS.dir.name)+'</b>':(!FS.ok&&db.settings.dlOnSave?' and downloads its file':'')}.</span></div></div>
   </div><div><div class="card" style="position:sticky;top:10px"><h2>Live preview</h2><div id="prev"></div></div></div></div>`;
   previewSetup();
   const V=$('#view');
-  V.oninput=V.onchange=e=>{const el=e.target;const k=el.dataset.k;if(!k)return;
+  V.oninput=V.onchange=e=>{const el=e.target;
+    if(el.dataset.set){db.settings[el.dataset.set]=el.checked;save();return}
+    const k=el.dataset.k;if(!k)return;
     if(k==='_format'){const f=FORMATS.find(f=>f.n===el.value);if(f&&f.r){p.rows=f.r;p.cols=f.c;save();vSetup()}return}
     let v=el.type==='checkbox'?el.checked:el.type==='number'?(el.value===''?'':+el.value):el.value;
     if(k==='rows'||k==='cols'){v=Math.max(1,Math.min(k==='rows'?26:48,Math.round(+v||1)))}
@@ -448,7 +553,8 @@ function vSetup(){
     if(restruct&&e.type==='change'){vSetup();return}
     if(k==='name'||k==='plateNo')renderTabs();
     $('#ttl').textContent=autoTitle(p);previewSetup();};
-  V.onclick=e=>{const b=e.target.closest('button[data-a]');if(!b)return;const i=+b.dataset.i;
+  V.onclick=e=>{const f=e.target.closest('button[data-fs]');if(f){fsAction(f.dataset.fs,p);return}
+    const b=e.target.closest('button[data-a]');if(!b)return;const i=+b.dataset.i;
     if(b.dataset.a==='addc')p.components.push({id:uid(),use:true,role:'Additive',name:'',nameList:'',nameAxis:'rows',stock:1,unit:'M',conc:spec(0.1),hasPH:false,pH:spec(7)});
     if(b.dataset.a==='delc'&&confirm('Remove component "'+(p.components[i].name||'')+'"?'))p.components.splice(i,1);
     if(b.dataset.a==='up'&&i>0)[p.components[i-1],p.components[i]]=[p.components[i],p.components[i-1]];
@@ -655,7 +761,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=
 $('#installBtn').onclick=async()=>{if(!installEvt)return;installEvt.prompt();await installEvt.userChoice;installEvt=null;$('#installBtn').style.display='none'};
 window.addEventListener('resize',()=>{if(tab==='viewer'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName))vViewer()});
 
-render();
+render();fsInit();
 </script>
 </body>
 </html>
